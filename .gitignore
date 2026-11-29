@@ -368,4 +368,7 @@ hs_err_pid*
 # End of https://www.toptal.com/developers/gitignore/api/windows,visualstudiocode,macos,linux,intellij,androidstudio,android,dotenv
 
 # Custom rules (everything added below won't be overriden by 'Generate .gitignore File' if you use 'Update' option)
+custom-icon.png
+*.jks
+*.keystore
 

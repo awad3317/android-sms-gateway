@@ -13,7 +13,7 @@ android {
     compileSdk 33
 
     defaultConfig {
-        applicationId "me.capcom.smsgateway"
+        applicationId "cc.tiyar.sms"
         minSdk 21
         targetSdk 33
         versionCode 1
@@ -26,10 +26,16 @@ android {
     }
     signingConfigs {
         release {
-            storeFile file("keystore.jks")
-            storePassword System.getenv("SIGNING_STORE_PASSWORD")
-            keyAlias System.getenv("SIGNING_KEY_ALIAS")
-            keyPassword System.getenv("SIGNING_KEY_PASSWORD")
+            def keystorePath = System.getenv("KEYSTORE_FILE")
+            if (keystorePath) {
+                def candidate = file(keystorePath)
+                storeFile candidate.exists() ? candidate : rootProject.file(keystorePath)
+            } else {
+                storeFile file("keystore.jks")
+            }
+            storePassword System.getenv("KEYSTORE_PASSWORD") ?: System.getenv("SIGNING_STORE_PASSWORD")
+            keyAlias System.getenv("KEY_ALIAS") ?: System.getenv("SIGNING_KEY_ALIAS")
+            keyPassword System.getenv("KEY_PASSWORD") ?: System.getenv("SIGNING_KEY_PASSWORD")
         }
     }
     buildTypes {

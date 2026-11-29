@@ -3,6 +3,7 @@
     <string name="api_url_private_token_credentials_etc">رابط API، الرمز الخاص، بيانات الاعتماد،
         إلخ.</string>
     <string name="api_url">رابط API</string>
+    <string name="app_name">تيار SMS</string>
     <string name="app_version_build">إصدار التطبيق (البناء)</string>
     <string name="battery_optimization_already_disabled">تحسين البطارية معطل بالفعل</string>
     <string name="battery_optimization_is_not_supported_on_this_device">تحسين البطارية غير مدعوم على
@@ -47,7 +48,7 @@
     <string name="listening_to_the_server_events">الاستماع لأحداث الخادم…</string>
     <string name="local_address">العنوان المحلي</string>
     <string name="local_server_dotdotdot">خادم محلي…</string>
-    <string name="local_sms_gateway_notifications">إشعارات SMSGate المحلية</string>
+    <string name="local_sms_gateway_notifications">إشعارات تيار SMS المحلية</string>
     <string name="local">محلي</string>
     <string name="login_code_expires">تنتهي صلاحية كود الدخول في %1$s</string>
     <string name="login_code">كود الدخول</string>
@@ -99,8 +100,8 @@
     <string name="sign_in">تسجيل الدخول</string>
     <string name="sign_up">إنشاء حساب</string>
     <string name="signing_key">مفتاح التوقيع</string>
-    <string name="sms_gateway_is_running_on_port">SMSGate يعمل على المنفذ %1$d</string>
-    <string name="sms_gateway">SMSGate</string>
+    <string name="sms_gateway_is_running_on_port">تيار SMS يعمل على المنفذ %1$d</string>
+    <string name="sms_gateway">تيار SMS</string>
     <string name="success_long_press_to_copy">نجاح، اضغط مطولاً للنسخ</string>
     <string name="system">النظام</string>
     <string name="tab_text_home">الرئيسية</string>
