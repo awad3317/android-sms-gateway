@@ -9,9 +9,14 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.toHttpDate
 import io.ktor.serialization.gson.gson
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
@@ -27,6 +32,8 @@ import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.NotFoundException
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.httpMethod
+import io.ktor.server.response.ApplicationResponse
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
@@ -76,6 +83,7 @@ class WebService : Service() {
             port = port,
             watchPaths = emptyList(),
         ) {
+            configureCorsAndPrivateNetwork()
             install(Authentication) {
                 basic("auth-basic") {
                     realm = "Access to SMS Gateway"
@@ -258,6 +266,38 @@ class WebService : Service() {
         fun stop(context: Context) {
             context.stopService(Intent(context, WebService::class.java))
         }
+    }
+}
+
+private const val HEADER_ALLOW_PRIVATE_NETWORK = "Access-Control-Allow-Private-Network"
+private const val ALLOWED_CORS_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+private const val ALLOWED_CORS_HEADERS = "Authorization, Content-Type, Accept"
+
+internal fun Application.configureCorsAndPrivateNetwork() {
+    intercept(ApplicationCallPipeline.Plugins) {
+        call.applyCorsHeaders()
+
+        if (call.request.httpMethod == HttpMethod.Options) {
+            call.respond(HttpStatusCode.NoContent)
+            finish()
+            return@intercept
+        }
+    }
+}
+
+private fun ApplicationCall.applyCorsHeaders() {
+    val origin = request.headers[HttpHeaders.Origin]?.takeIf { it.isNotBlank() } ?: "*"
+
+    response.setHeaderIfAbsent(HttpHeaders.AccessControlAllowOrigin, origin)
+    response.setHeaderIfAbsent(HttpHeaders.AccessControlAllowMethods, ALLOWED_CORS_METHODS)
+    response.setHeaderIfAbsent(HttpHeaders.AccessControlAllowHeaders, ALLOWED_CORS_HEADERS)
+    response.setHeaderIfAbsent(HEADER_ALLOW_PRIVATE_NETWORK, "true")
+    response.setHeaderIfAbsent(HttpHeaders.Vary, HttpHeaders.Origin)
+}
+
+private fun ApplicationResponse.setHeaderIfAbsent(name: String, value: String) {
+    if (headers[name] == null) {
+        header(name, value)
     }
 }
 

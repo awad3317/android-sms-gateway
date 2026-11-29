@@ -1,0 +1,83 @@
+name: Build Custom CORS APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+          cache: "gradle"
+
+      - name: Ensure google-services.json exists
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          python3 - << 'PY'
+          import base64
+          import json
+          import os
+          import pathlib
+
+          target = pathlib.Path("./app/google-services.json")
+          secret = os.environ.get("GOOGLE_SERVICES_JSON", "").strip()
+
+          if secret:
+              raw = secret.encode("utf-8") if secret.startswith("{") else base64.b64decode(secret)
+              target.write_bytes(raw)
+          elif not target.exists():
+              placeholder = {
+                  "project_info": {
+                      "project_number": "100000000000",
+                      "project_id": "smsgateway-local",
+                      "storage_bucket": "smsgateway-local.appspot.com",
+                  },
+                  "client": [
+                      {
+                          "client_info": {
+                              "mobilesdk_app_id": "1:100000000000:android:0000000000000000",
+                              "android_client_info": {
+                                  "package_name": "me.capcom.smsgateway",
+                              },
+                          },
+                          "oauth_client": [],
+                          "api_key": [
+                              {
+                                  "current_key": "AIzaSyDummyKeyForLocalServerBuild000000",
+                              }
+                          ],
+                          "services": {
+                              "appinvite_service": {
+                                  "other_platform_oauth_client": [],
+                              }
+                          },
+                      }
+                  ],
+                  "configuration_version": "1",
+              }
+              target.write_text(json.dumps(placeholder, indent=2), encoding="utf-8")
+          PY
+
+      - name: Build Debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smsgate-cors-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
