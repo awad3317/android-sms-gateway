@@ -221,4 +221,14 @@
     <string name="unregister_device">Unregister device</string>
     <string name="confirm_unregister_device">Are you sure you want to unregister this device?
         You will need to sign up or sign in again to use the cloud server.</string>
+    <string name="lock_service_running">Service is running in the background</string>
+    <string name="lock_service_stopped">Service is stopped</string>
+    <string name="lock_calm_notice">The app runs automatically to send office messages. Please do not close it.</string>
+    <string name="lock_start_service">Start Service</string>
+    <string name="lock_admin_login">Admin Login</string>
+    <string name="lock_admin_pin_title">Admin Login</string>
+    <string name="lock_admin_pin_message">Enter the admin PIN to continue</string>
+    <string name="lock_admin_pin_hint">Admin PIN</string>
+    <string name="lock_invalid_pin">Incorrect PIN</string>
+    <string name="lock_server_not_configured">Please enable a server mode from Admin Login first</string>
 </resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tiyar_brand_green">#FF109E59</color>
+    <color name="lock_status_running_text">#FF4ADE80</color>
+    <color name="lock_status_running_bg">#264ADE80</color>
+    <color name="lock_status_running_stroke">#594ADE80</color>
+    <color name="lock_status_stopped_text">#FFF87171</color>
+    <color name="lock_status_stopped_bg">#26F87171</color>
+    <color name="lock_status_stopped_stroke">#59F87171</color>
+</resources>

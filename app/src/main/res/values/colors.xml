@@ -10,4 +10,11 @@
     <color name="teal_200">#FF03DAC5</color>
     <color name="teal_700">#FF018786</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="tiyar_brand_green">#FF109E59</color>
+    <color name="lock_status_running_text">#FF1B873F</color>
+    <color name="lock_status_running_bg">#1F1B873F</color>
+    <color name="lock_status_running_stroke">#4D1B873F</color>
+    <color name="lock_status_stopped_text">#FFC62828</color>
+    <color name="lock_status_stopped_bg">#1FC62828</color>
+    <color name="lock_status_stopped_stroke">#4DC62828</color>
 </resources>

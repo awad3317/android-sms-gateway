@@ -200,4 +200,14 @@
     <string name="webhook_queue_label_payload">الحمولة</string>
     <string name="webhook_queue_payload_unavailable">الحمولة غير متاحة</string>
     <string name="webhook_queue_no_error">لا يوجد</string>
+    <string name="lock_service_running">الخدمة تعمل بنجاح في الخلفية</string>
+    <string name="lock_service_stopped">الخدمة متوقفة</string>
+    <string name="lock_calm_notice">يعمل التطبيق تلقائياً لإرسال رسائل المكتب. يرجى عدم إغلاقه.</string>
+    <string name="lock_start_service">تشغيل الخدمة</string>
+    <string name="lock_admin_login">دخول الإدارة</string>
+    <string name="lock_admin_pin_title">دخول الإدارة</string>
+    <string name="lock_admin_pin_message">أدخل الرمز السري للإدارة للمتابعة</string>
+    <string name="lock_admin_pin_hint">الرمز السري</string>
+    <string name="lock_invalid_pin">الرمز غير صحيح</string>
+    <string name="lock_server_not_configured">يرجى تفعيل الخادم من دخول الإدارة أولاً</string>
 </resources>
