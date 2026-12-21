@@ -10,7 +10,6 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Looper
 import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
@@ -25,19 +24,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
-import androidx.lifecycle.lifecycleScope
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import me.capcom.smsgateway.databinding.ActivityPortalBinding
 import me.capcom.smsgateway.helpers.LocaleHelper
-import me.capcom.smsgateway.modules.gateway.GatewayService
-import me.capcom.smsgateway.modules.gateway.GatewaySettings
-import me.capcom.smsgateway.modules.gateway.workers.PullMessagesWorker
-import me.capcom.smsgateway.modules.localserver.LocalServerService
-import me.capcom.smsgateway.modules.localserver.LocalServerSettings
 import me.capcom.smsgateway.modules.localserver.WebService
 import me.capcom.smsgateway.modules.messages.MessagesService
 import me.capcom.smsgateway.modules.orchestrator.OrchestratorService
@@ -48,17 +36,7 @@ class PortalActivity : AppCompatActivity() {
     private lateinit var binding: ActivityPortalBinding
 
     private val messagesService: MessagesService by inject()
-    private val localServerService: LocalServerService by inject()
-    private val gatewayService: GatewayService by inject()
     private val orchestratorService: OrchestratorService by inject()
-    private val localServerSettings: LocalServerSettings by inject()
-    private val gatewaySettings: GatewaySettings by inject()
-
-    @Volatile
-    private var isLocalServerRunning: Boolean = false
-
-    @Volatile
-    private var isGatewayWorkerRunning: Boolean = false
 
     private var hasLoadedPortalPage: Boolean = false
     private var mainFrameLoadFailed: Boolean = false
@@ -88,7 +66,6 @@ class PortalActivity : AppCompatActivity() {
         binding = ActivityPortalBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        observeGatewayStatus()
         autoStartGatewayIfNeeded()
 
         setupBackNavigation()
@@ -138,64 +115,17 @@ class PortalActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun observeGatewayStatus() {
-        isLocalServerRunning = WebService.STATUS.value == true
-        localServerService.isActiveLiveData(this).observe(this) { running ->
-            isLocalServerRunning = running
-        }
-        gatewayService.isActiveLiveData(this).observe(this) { running ->
-            isGatewayWorkerRunning = running
-        }
-    }
-
-    private fun isAnyGatewayRunning(): Boolean {
-        if (WebService.STATUS.value == true || isLocalServerRunning) {
-            return true
-        }
-        if (isGatewayWorkerRunning) {
-            return true
-        }
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            return false
-        }
-        return queryGatewayWorkerRunningSync()
-    }
-
-    private fun queryGatewayWorkerRunningSync(): Boolean {
-        return try {
-            val infos = WorkManager.getInstance(applicationContext)
-                .getWorkInfosForUniqueWork(PullMessagesWorker.NAME)
-                .get()
-            infos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
-        } catch (_: Throwable) {
-            false
-        }
-    }
+    private fun isGatewayRunning(): Boolean = WebService.STATUS.value == true
 
     private fun autoStartGatewayIfNeeded() {
-        if (!hasSmsSendPermission()) {
+        if (!hasSmsSendPermission() || isGatewayRunning()) {
             return
         }
 
-        lifecycleScope.launch {
-            val localRunning = WebService.STATUS.value == true
-            val gatewayRunning = withContext(Dispatchers.IO) {
-                queryGatewayWorkerRunningSync()
-            }
-            isLocalServerRunning = localRunning
-            isGatewayWorkerRunning = gatewayRunning
-
-            val anyRunning = localRunning || gatewayRunning
-            val needsLocalStart = localServerSettings.enabled && !localRunning
-            val needsGatewayStart = gatewaySettings.enabled && !gatewayRunning
-
-            if (!anyRunning || needsLocalStart || needsGatewayStart) {
-                try {
-                    orchestratorService.start(applicationContext, false)
-                } catch (e: Throwable) {
-                    Log.w(TAG, "Failed to auto-start SMSGate service", e)
-                }
-            }
+        try {
+            orchestratorService.start(applicationContext, false)
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed to auto-start SMSGate service", e)
         }
     }
 
@@ -252,7 +182,7 @@ class PortalActivity : AppCompatActivity() {
             activity = this,
             webView = webView,
             messagesService = messagesService,
-            isGatewayRunning = ::isAnyGatewayRunning,
+            isGatewayRunning = ::isGatewayRunning,
         )
         webView.addJavascriptInterface(bridge, TiyarBridge.JS_INTERFACE_NAME)
 
