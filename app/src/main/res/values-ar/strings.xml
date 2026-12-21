@@ -213,4 +213,5 @@
     <string name="portal_offline_title">لا يوجد اتصال بالإنترنت</string>
     <string name="portal_offline_message">تعذّر تحميل منصة تيار برو. يرجى التحقق من اتصال الإنترنت ثم إعادة المحاولة.</string>
     <string name="portal_retry">إعادة المحاولة</string>
+    <string name="portal_sms_settings">إعدادات SMS</string>
 </resources>

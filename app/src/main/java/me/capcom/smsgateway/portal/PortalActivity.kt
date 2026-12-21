@@ -7,12 +7,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
+import android.webkit.ServiceWorkerController
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -24,6 +27,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import me.capcom.smsgateway.MainActivity
 import me.capcom.smsgateway.databinding.ActivityPortalBinding
 import me.capcom.smsgateway.helpers.LocaleHelper
 import me.capcom.smsgateway.modules.localserver.WebService
@@ -45,6 +49,10 @@ class PortalActivity : AppCompatActivity() {
     private var hasLoadedPortalPage: Boolean = false
     private var mainFrameLoadFailed: Boolean = false
     private var pendingCameraPermissionRequest: PermissionRequest? = null
+
+    private val portalPrefs by lazy {
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
 
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -77,11 +85,11 @@ class PortalActivity : AppCompatActivity() {
         setupWebView()
 
         if (savedInstanceState == null) {
-            binding.webView.loadUrl(PORTAL_URL)
+            loadPortal()
         } else {
             val restored = binding.webView.restoreState(savedInstanceState)
             if (restored == null) {
-                binding.webView.loadUrl(PORTAL_URL)
+                loadPortal()
             } else {
                 hasLoadedPortalPage = !binding.webView.url.isNullOrBlank() &&
                         binding.webView.url != "about:blank"
@@ -160,8 +168,58 @@ class PortalActivity : AppCompatActivity() {
             binding.offlineOverlay.isVisible = false
             binding.webView.isVisible = true
             binding.progressBar.isVisible = true
-            binding.webView.loadUrl(PORTAL_URL)
+            loadPortal()
         }
+
+        binding.buttonOpenSmsSettings.setOnClickListener {
+            startActivity(Intent(this, MainActivity::class.java))
+        }
+    }
+
+    private fun isNetworkAvailable(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } else {
+            @Suppress("DEPRECATION")
+            cm.activeNetworkInfo?.isConnected == true
+        }
+    }
+
+    private fun loadPortal() {
+        val online = isNetworkAvailable()
+        binding.webView.settings.cacheMode = if (online) {
+            WebSettings.LOAD_DEFAULT
+        } else {
+            WebSettings.LOAD_CACHE_ELSE_NETWORK
+        }
+        val targetUrl = if (online) {
+            PORTAL_URL
+        } else {
+            getSavedPortalUrl() ?: PORTAL_URL
+        }
+        binding.webView.loadUrl(targetUrl)
+    }
+
+    private fun savePortalUrlIfEligible(url: String?) {
+        if (url.isNullOrBlank()) return
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        if (!isTrustedOrigin(uri)) return
+
+        val path = uri.path?.lowercase().orEmpty()
+        val isOfficePath = path == "/office" || path.startsWith("/office/")
+        val isLoginPath = path == "/office/login" || path.startsWith("/office/login/")
+        if (isOfficePath && !isLoginPath) {
+            portalPrefs.edit().putString(KEY_LAST_PORTAL_URL, url).apply()
+        }
+    }
+
+    private fun getSavedPortalUrl(): String? {
+        return portalPrefs.getString(KEY_LAST_PORTAL_URL, null)
+            ?.takeIf { it.isNotBlank() }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -172,11 +230,26 @@ class PortalActivity : AppCompatActivity() {
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(webView, true)
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                ServiceWorkerController.getInstance().serviceWorkerWebSettings.apply {
+                    allowContentAccess = true
+                    cacheMode = WebSettings.LOAD_DEFAULT
+                }
+            } catch (e: Throwable) {
+                Log.w(TAG, "Failed to configure ServiceWorkerController", e)
+            }
+        }
+
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
-            cacheMode = WebSettings.LOAD_DEFAULT
+            cacheMode = if (isNetworkAvailable()) {
+                WebSettings.LOAD_DEFAULT
+            } else {
+                WebSettings.LOAD_CACHE_ELSE_NETWORK
+            }
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             setSupportMultipleWindows(false)
@@ -259,6 +332,7 @@ class PortalActivity : AppCompatActivity() {
 
             if (!mainFrameLoadFailed && url != null && url != "about:blank" && !url.startsWith("data:")) {
                 hasLoadedPortalPage = true
+                savePortalUrlIfEligible(url)
                 binding.offlineOverlay.isVisible = false
                 binding.webView.isVisible = true
             }
@@ -349,8 +423,10 @@ class PortalActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "PortalActivity"
+        private const val PREFS_NAME = "tiyar_portal_prefs"
+        private const val KEY_LAST_PORTAL_URL = "last_portal_url"
 
-        const val PORTAL_URL = "https://mursl.tiyar.cc/office/login"
+        const val PORTAL_URL = "https://mursl.tiyar.cc/office/dashboard"
 
         private val TRUSTED_HOSTS = setOf(
             "tiyar.cc",

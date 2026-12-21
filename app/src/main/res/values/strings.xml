@@ -234,4 +234,5 @@
     <string name="portal_offline_title">No Internet Connection</string>
     <string name="portal_offline_message">Could not load Tiyar Pro. Please check your internet connection and try again.</string>
     <string name="portal_retry">Retry</string>
+    <string name="portal_sms_settings">SMS Settings</string>
 </resources>

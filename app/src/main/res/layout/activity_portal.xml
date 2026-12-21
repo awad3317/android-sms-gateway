@@ -90,6 +90,25 @@
             android:textSize="15sp"
             app:cornerRadius="12dp" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/buttonOpenSmsSettings"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:alpha="0.85"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/portal_sms_settings"
+            android:textAllCaps="false"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="14sp"
+            app:icon="@drawable/ic_advanced"
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:iconSize="18dp"
+            app:iconTint="?android:attr/textColorSecondary" />
+
     </LinearLayout>
 
 </FrameLayout>
