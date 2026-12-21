@@ -118,6 +118,7 @@
             android:name=".portal.PortalActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
+            android:label="@string/app_name"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
