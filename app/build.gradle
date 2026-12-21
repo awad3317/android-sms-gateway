@@ -16,8 +16,8 @@ android {
         applicationId "cc.tiyar.sms"
         minSdk 21
         targetSdk 33
-        versionCode 6
-        versionName "1.0.0-tiyar.6"
+        versionCode 7
+        versionName "1.0.0-tiyar.7"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

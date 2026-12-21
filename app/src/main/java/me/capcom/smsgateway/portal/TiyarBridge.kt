@@ -1,12 +1,15 @@
 package me.capcom.smsgateway.portal
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.annotation.Keep
 import com.aventrix.jnanoid.jnanoid.NanoIdUtils
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +34,7 @@ import java.util.Date
 
 @Keep
 class TiyarBridge(
-    private val activity: PortalActivity,
+    private val activity: Activity,
     private val webView: WebView,
     private val messagesService: MessagesService,
     private val webHooksService: WebHooksService,
@@ -52,18 +55,48 @@ class TiyarBridge(
 
     @JavascriptInterface
     fun printPage() {
-        activity.runOnUiThread {
-            if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
-            val printManager =
-                activity.getSystemService(Context.PRINT_SERVICE) as? PrintManager
-                    ?: return@runOnUiThread
-            val jobName = "Tiyar_Document"
-            val printAdapter = webView.createPrintDocumentAdapter(jobName)
-            printManager.print(
-                jobName,
-                printAdapter,
-                PrintAttributes.Builder().build(),
-            )
+        try {
+            activity.runOnUiThread {
+                try {
+                    if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                    val printManager =
+                        activity.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+                            ?: throw IllegalStateException("PrintManager unavailable")
+                    val printAdapter = webView.createPrintDocumentAdapter("Mursal_Document")
+                    printManager.print(
+                        "Mursal_Document",
+                        printAdapter,
+                        PrintAttributes.Builder().build(),
+                    )
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Failed to open print dialog", t)
+                    runCatching {
+                        Toast.makeText(
+                            activity,
+                            "تعذّر فتح نافذة الطباعة",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to dispatch printPage", t)
+            runCatching {
+                Toast.makeText(
+                    activity,
+                    "تعذّر فتح نافذة الطباعة",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun checkForUpdate() {
+        try {
+            AppUpdater.checkForUpdate(activity, manual = true)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to trigger manual update check", t)
         }
     }
 
@@ -274,6 +307,7 @@ class TiyarBridge(
     }
 
     companion object {
+        private const val TAG = "TiyarBridge"
         const val JS_INTERFACE_NAME = "TiyarApp"
     }
 }

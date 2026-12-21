@@ -86,6 +86,9 @@ class PortalActivity : AppCompatActivity() {
 
         if (savedInstanceState == null) {
             loadPortal()
+            if (isNetworkAvailable()) {
+                AppUpdater.checkForUpdate(this, manual = false)
+            }
         } else {
             val restored = binding.webView.restoreState(savedInstanceState)
             if (restored == null) {
