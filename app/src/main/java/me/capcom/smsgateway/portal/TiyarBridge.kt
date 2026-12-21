@@ -5,6 +5,7 @@ import android.content.Intent
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.webkit.JavascriptInterface
+import android.webkit.URLUtil
 import android.webkit.WebView
 import androidx.annotation.Keep
 import com.aventrix.jnanoid.jnanoid.NanoIdUtils
@@ -20,7 +21,12 @@ import me.capcom.smsgateway.modules.messages.data.Message as DomainMessage
 import me.capcom.smsgateway.modules.messages.data.SendParams
 import me.capcom.smsgateway.modules.messages.data.SendRequest
 import me.capcom.smsgateway.modules.messages.exceptions.ConflictException
+import me.capcom.smsgateway.modules.webhooks.WebHooksService
+import me.capcom.smsgateway.modules.webhooks.WebhooksSettings
+import me.capcom.smsgateway.modules.webhooks.domain.WebHookDTO
+import me.capcom.smsgateway.modules.webhooks.domain.WebHookEvent
 import org.json.JSONObject
+import java.net.URL
 import java.util.Date
 
 @Keep
@@ -28,6 +34,8 @@ class TiyarBridge(
     private val activity: PortalActivity,
     private val webView: WebView,
     private val messagesService: MessagesService,
+    private val webHooksService: WebHooksService,
+    private val webhooksSettings: WebhooksSettings,
     private val isGatewayRunning: () -> Boolean,
 ) {
 
@@ -133,6 +141,85 @@ class TiyarBridge(
                 .toString()
         } catch (_: ConflictException) {
             errorJson("Message with this id already exists")
+        } catch (e: Throwable) {
+            errorJson(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /**
+     * Registers or updates local webhook subscriptions and HMAC-SHA256 signing key
+     * directly via [WebHooksService] and [WebhooksSettings] without HTTP Basic Auth.
+     */
+    @JavascriptInterface
+    fun registerWebhooks(payloadJson: String): String {
+        return try {
+            val json = JSONObject(payloadJson)
+
+            val url = json.optNullableString("url")?.trim().orEmpty()
+            val hasValidHttpsUrl = url.startsWith("https://", ignoreCase = true) &&
+                    URLUtil.isHttpsUrl(url) &&
+                    runCatching { URL(url).host.isNotBlank() }.getOrDefault(false)
+            if (!hasValidHttpsUrl) {
+                return errorJson("url must be a valid https:// URL")
+            }
+
+            val eventsArray = json.optJSONArray("events")
+                ?: return errorJson("events must be a non-empty array")
+            if (eventsArray.length() == 0) {
+                return errorJson("events must be a non-empty array")
+            }
+
+            val eventsByValue = WebHookEvent.values().associateBy { it.value }
+            val parsedEvents = LinkedHashSet<WebHookEvent>()
+            for (i in 0 until eventsArray.length()) {
+                val rawEvent = if (eventsArray.isNull(i)) {
+                    ""
+                } else {
+                    eventsArray.getString(i).trim()
+                }
+                val event = eventsByValue[rawEvent]
+                    ?: return errorJson("Unsupported webhook event: $rawEvent")
+                parsedEvents.add(event)
+            }
+
+            val secret = json.optNullableString("secret")?.trim()
+
+            val registered = runBlocking(Dispatchers.IO) {
+                if (!secret.isNullOrBlank()) {
+                    webhooksSettings.import(mapOf(WebhooksSettings.SIGNING_KEY to secret))
+                }
+
+                val existingLocal = webHooksService.select(EntitySource.Local)
+                var count = 0
+                for (event in parsedEvents) {
+                    val matching = existingLocal.filter { it.event == event && it.url == url }
+                    val keepId = matching.firstOrNull()?.id
+
+                    webHooksService.replace(
+                        EntitySource.Local,
+                        WebHookDTO(
+                            id = keepId,
+                            deviceId = null,
+                            url = url,
+                            event = event,
+                            source = EntitySource.Local,
+                        ),
+                    )
+
+                    matching.drop(1).forEach { duplicate ->
+                        duplicate.id?.let { dupId ->
+                            webHooksService.delete(EntitySource.Local, dupId)
+                        }
+                    }
+                    count++
+                }
+                count
+            }
+
+            JSONObject()
+                .put("ok", true)
+                .put("registered", registered)
+                .toString()
         } catch (e: Throwable) {
             errorJson(e.message ?: e.javaClass.simpleName)
         }

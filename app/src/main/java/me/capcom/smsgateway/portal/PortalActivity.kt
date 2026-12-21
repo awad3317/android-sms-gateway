@@ -29,6 +29,8 @@ import me.capcom.smsgateway.helpers.LocaleHelper
 import me.capcom.smsgateway.modules.localserver.WebService
 import me.capcom.smsgateway.modules.messages.MessagesService
 import me.capcom.smsgateway.modules.orchestrator.OrchestratorService
+import me.capcom.smsgateway.modules.webhooks.WebHooksService
+import me.capcom.smsgateway.modules.webhooks.WebhooksSettings
 import org.koin.android.ext.android.inject
 
 class PortalActivity : AppCompatActivity() {
@@ -36,6 +38,8 @@ class PortalActivity : AppCompatActivity() {
     private lateinit var binding: ActivityPortalBinding
 
     private val messagesService: MessagesService by inject()
+    private val webHooksService: WebHooksService by inject()
+    private val webhooksSettings: WebhooksSettings by inject()
     private val orchestratorService: OrchestratorService by inject()
 
     private var hasLoadedPortalPage: Boolean = false
@@ -182,6 +186,8 @@ class PortalActivity : AppCompatActivity() {
             activity = this,
             webView = webView,
             messagesService = messagesService,
+            webHooksService = webHooksService,
+            webhooksSettings = webhooksSettings,
             isGatewayRunning = ::isGatewayRunning,
         )
         webView.addJavascriptInterface(bridge, TiyarBridge.JS_INTERFACE_NAME)
