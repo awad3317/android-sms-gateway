@@ -1,0 +1,192 @@
+package me.capcom.smsgateway.portal
+
+import android.content.Context
+import android.content.Intent
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import androidx.annotation.Keep
+import com.aventrix.jnanoid.jnanoid.NanoIdUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import me.capcom.smsgateway.BuildConfig
+import me.capcom.smsgateway.MainActivity
+import me.capcom.smsgateway.data.entities.Message as DbMessage
+import me.capcom.smsgateway.domain.EntitySource
+import me.capcom.smsgateway.domain.MessageContent
+import me.capcom.smsgateway.modules.messages.MessagesService
+import me.capcom.smsgateway.modules.messages.data.Message as DomainMessage
+import me.capcom.smsgateway.modules.messages.data.SendParams
+import me.capcom.smsgateway.modules.messages.data.SendRequest
+import me.capcom.smsgateway.modules.messages.exceptions.ConflictException
+import org.json.JSONObject
+import java.util.Date
+
+@Keep
+class TiyarBridge(
+    private val activity: PortalActivity,
+    private val webView: WebView,
+    private val messagesService: MessagesService,
+    private val isGatewayRunning: () -> Boolean,
+) {
+
+    @JavascriptInterface
+    fun isNativeApp(): Boolean = true
+
+    @JavascriptInterface
+    fun openSmsSettings() {
+        activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+            activity.startActivity(Intent(activity, MainActivity::class.java))
+        }
+    }
+
+    @JavascriptInterface
+    fun printPage() {
+        activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+            val printManager =
+                activity.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+                    ?: return@runOnUiThread
+            val jobName = "Tiyar_Document"
+            val printAdapter = webView.createPrintDocumentAdapter(jobName)
+            printManager.print(
+                jobName,
+                printAdapter,
+                PrintAttributes.Builder().build(),
+            )
+        }
+    }
+
+    @JavascriptInterface
+    fun getGatewayStatus(): String {
+        val running = try {
+            isGatewayRunning()
+        } catch (_: Throwable) {
+            false
+        }
+        return JSONObject()
+            .put("running", running)
+            .put("versionName", BuildConfig.VERSION_NAME)
+            .toString()
+    }
+
+    /**
+     * Enqueues a text SMS through SMSGate's internal [MessagesService.enqueueMessage]
+     * pipeline (matching `POST /messages` in `MessagesRoutes`), preserving queueing,
+     * send intervals, SIM selection, delivery reports, and webhook events.
+     */
+    @JavascriptInterface
+    fun sendSms(payloadJson: String): String {
+        return try {
+            val json = JSONObject(payloadJson)
+
+            val id = json.optNullableString("id")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: NanoIdUtils.randomNanoId()
+
+            val phone = json.optNullableString("phone")?.trim().orEmpty()
+            if (phone.isEmpty()) {
+                return errorJson("phone is required")
+            }
+
+            val messageText = json.optNullableString("message").orEmpty()
+            if (messageText.isEmpty()) {
+                return errorJson("message is required")
+            }
+
+            val simNumber = json.optNullableInt("simNumber")
+            if (simNumber != null && simNumber < 1) {
+                return errorJson("SIM number cannot be less than 1")
+            }
+
+            val withDeliveryReport = json.optNullableBoolean("withDeliveryReport") ?: true
+
+            val sendRequest = SendRequest(
+                source = EntitySource.Local,
+                message = DomainMessage(
+                    id = id,
+                    content = MessageContent.Text(messageText),
+                    phoneNumbers = listOf(phone),
+                    isEncrypted = false,
+                    createdAt = Date(),
+                ),
+                params = SendParams(
+                    withDeliveryReport = withDeliveryReport,
+                    skipPhoneValidation = false,
+                    simNumber = simNumber,
+                    validUntil = null,
+                    scheduleAt = null,
+                    priority = DbMessage.PRIORITY_DEFAULT,
+                ),
+            )
+
+            val enqueued = runBlocking(Dispatchers.IO) {
+                messagesService.enqueueMessage(sendRequest)
+            }
+
+            JSONObject()
+                .put("ok", true)
+                .put("id", enqueued.message.id)
+                .toString()
+        } catch (_: ConflictException) {
+            errorJson("Message with this id already exists")
+        } catch (e: Throwable) {
+            errorJson(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    private fun errorJson(reason: String): String {
+        return JSONObject()
+            .put("ok", false)
+            .put("error", reason)
+            .toString()
+    }
+
+    private fun JSONObject.optNullableString(key: String): String? {
+        if (!has(key) || isNull(key)) return null
+        return getString(key)
+    }
+
+    private fun JSONObject.optNullableInt(key: String): Int? {
+        if (!has(key) || isNull(key)) return null
+        return when (val raw = get(key)) {
+            is Number -> {
+                val d = raw.toDouble()
+                if (d.isNaN() || d.isInfinite() || d % 1.0 != 0.0) {
+                    throw IllegalArgumentException("$key must be an integer")
+                }
+                d.toInt()
+            }
+
+            is String -> {
+                val trimmed = raw.trim()
+                if (trimmed.isEmpty()) {
+                    null
+                } else {
+                    trimmed.toIntOrNull()
+                        ?: throw IllegalArgumentException("$key must be an integer")
+                }
+            }
+
+            else -> throw IllegalArgumentException("$key must be an integer")
+        }
+    }
+
+    private fun JSONObject.optNullableBoolean(key: String): Boolean? {
+        if (!has(key) || isNull(key)) return null
+        return when (val raw = get(key)) {
+            is Boolean -> raw
+            is String -> raw.trim().toBooleanStrictOrNull()
+                ?: throw IllegalArgumentException("$key must be a boolean")
+
+            else -> throw IllegalArgumentException("$key must be a boolean")
+        }
+    }
+
+    companion object {
+        const val JS_INTERFACE_NAME = "TiyarApp"
+    }
+}

@@ -210,4 +210,7 @@
     <string name="lock_admin_pin_hint">الرمز السري</string>
     <string name="lock_invalid_pin">الرمز غير صحيح</string>
     <string name="lock_server_not_configured">يرجى تفعيل الخادم من دخول الإدارة أولاً</string>
+    <string name="portal_offline_title">لا يوجد اتصال بالإنترنت</string>
+    <string name="portal_offline_message">تعذّر تحميل منصة تيار برو. يرجى التحقق من اتصال الإنترنت ثم إعادة المحاولة.</string>
+    <string name="portal_retry">إعادة المحاولة</string>
 </resources>
