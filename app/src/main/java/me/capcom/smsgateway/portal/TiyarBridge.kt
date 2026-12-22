@@ -57,37 +57,53 @@ class TiyarBridge(
     fun printPage() {
         try {
             activity.runOnUiThread {
-                try {
-                    if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
-                    val printManager =
-                        activity.getSystemService(Context.PRINT_SERVICE) as? PrintManager
-                            ?: throw IllegalStateException("PrintManager unavailable")
-                    val printAdapter = webView.createPrintDocumentAdapter("Mursal_Document")
-                    printManager.print(
-                        "Mursal_Document",
-                        printAdapter,
-                        PrintAttributes.Builder().build(),
-                    )
-                } catch (t: Throwable) {
-                    Log.e(TAG, "Failed to open print dialog", t)
-                    runCatching {
-                        Toast.makeText(
-                            activity,
-                            "تعذّر فتح نافذة الطباعة",
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                webView.post {
+                    try {
+                        if (activity.isFinishing || activity.isDestroyed) return@post
+                        if (!webView.isAttachedToWindow) {
+                            Log.w(TAG, "printPage skipped: WebView is not attached to window")
+                            Toast.makeText(
+                                activity,
+                                "تعذّر فتح نافذة الطباعة: WebView not attached",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                            return@post
+                        }
+
+                        val printManager =
+                            activity.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+                        if (printManager == null) {
+                            Toast.makeText(
+                                activity,
+                                "خدمة الطباعة غير متوفرة في هذا الجهاز",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                            return@post
+                        }
+
+                        val printAdapter = webView.createPrintDocumentAdapter("Mursal_Document")
+                        val attributes = PrintAttributes.Builder()
+                            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                            .setResolution(PrintAttributes.Resolution("mursal_pdf", "PDF", 300, 300))
+                            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                            .build()
+
+                        printManager.print("Mursal_Document", printAdapter, attributes)
+                    } catch (t: Throwable) {
+                        Log.e(TAG, "Failed to open print dialog", t)
+                        runCatching {
+                            Toast.makeText(
+                                activity,
+                                "تعذّر فتح نافذة الطباعة: ${t.javaClass.simpleName}: ${t.message ?: ""}",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
                     }
                 }
             }
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to dispatch printPage", t)
-            runCatching {
-                Toast.makeText(
-                    activity,
-                    "تعذّر فتح نافذة الطباعة",
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }
         }
     }
 

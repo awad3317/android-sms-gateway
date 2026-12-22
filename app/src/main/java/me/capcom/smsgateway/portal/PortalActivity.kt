@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -29,13 +30,14 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import me.capcom.smsgateway.MainActivity
 import me.capcom.smsgateway.databinding.ActivityPortalBinding
-import me.capcom.smsgateway.helpers.LocaleHelper
+import me.capcom.smsgateway.helpers.SettingsHelper
 import me.capcom.smsgateway.modules.localserver.WebService
 import me.capcom.smsgateway.modules.messages.MessagesService
 import me.capcom.smsgateway.modules.orchestrator.OrchestratorService
 import me.capcom.smsgateway.modules.webhooks.WebHooksService
 import me.capcom.smsgateway.modules.webhooks.WebhooksSettings
 import org.koin.android.ext.android.inject
+import java.util.Locale
 
 class PortalActivity : AppCompatActivity() {
 
@@ -69,7 +71,18 @@ class PortalActivity : AppCompatActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(LocaleHelper.onAttach(newBase))
+        super.attachBaseContext(newBase)
+
+        val lang = SettingsHelper(newBase).language
+        if (lang.isNotEmpty()) {
+            val locale = Locale.forLanguageTag(lang)
+            Locale.setDefault(locale)
+            val overrideConfig = Configuration().apply {
+                setLocale(locale)
+                setLayoutDirection(locale)
+            }
+            applyOverrideConfiguration(overrideConfig)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
